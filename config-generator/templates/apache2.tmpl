@@ -83,9 +83,10 @@ ProxyPreserveHost On
         {{ $custom := "" }}
         {{ range $container := $containers }}
         # Container {{ $container.Name }}
+            {{ $network := ($container.Networks | first) }}
+            {{ $ip := $network.IP }}
             {{ $address := where $container.Addresses "Port" (index $container.Labels "webproxy.port") | default (sortObjectsByKeysAsc $container.Addresses "Port") | first }}
-            {{ $port := $address.HostPort }}
-            {{ $ip := ($container.Networks | first).Gateway }}
+            {{ $port := $address.Port }}
         BalancerMember "http://{{ $ip }}:{{ $port }}"
             {{ $websockets = index $container.Labels "webproxy.websockets" | default $websockets }}
             {{ $affinityCookie = index $container.Labels "webproxy.affinitycookie" | default $affinityCookie }}
@@ -100,9 +101,10 @@ ProxyPreserveHost On
             {{ range $container := $containers }}
                 {{ if index $container.Labels "webproxy.websockets" }}
         # Container {{ $container.Name }}
+                    {{ $network := ($container.Networks | first) }}
+                    {{ $ip := $network.IP }}
                     {{ $address := where $container.Addresses "Port" (index $container.Labels "webproxy.port") | default (sortObjectsByKeysAsc $container.Addresses "Port") | first }}
-                    {{ $port := $address.HostPort }}
-                    {{ $ip := ($container.Networks | first).Gateway }}
+                    {{ $port := $address.Port }}
         BalancerMember "ws://{{ $ip }}:{{ $port }}"
                 {{ end }}
             {{ end }}
