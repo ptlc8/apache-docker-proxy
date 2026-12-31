@@ -1,0 +1,11 @@
+#!/bin/sh
+
+# mod_md runs unprivileged and cannot reload httpd itself, so it leaves a file
+while sleep 10; do
+    if [ -f /tmp/md-renewed ]; then
+        rm /tmp/md-renewed
+        httpd -k graceful
+    fi
+done &
+
+exec httpd-foreground

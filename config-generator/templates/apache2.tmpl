@@ -8,6 +8,21 @@ LoadModule rewrite_module modules/mod_rewrite.so
 
 {{ $topdomain := env "TOPDOMAIN" | default "localhost" }}
 {{ $redirectProtocol := eq (env "REDIRECT_TO_SECURE") "true" | ternary "https" "http" }}
+{{ $https := ne (env "ACME_EMAIL") "" }}
+
+
+{{ if $https }}
+Listen 443
+MDContactEmail {{ env "ACME_EMAIL" }}
+MDCertificateAgreement accepted
+MDCertificateAuthority {{ env "ACME_CA" | default "LetsEncrypt" }}
+MDStoreDir /usr/local/apache2/md
+# A new certificate needs a reload, which is done by httpd-reload-on-renewal
+MDMessageCmd /bin/sh -c 'test "$0" != renewed || touch /tmp/md-renewed'
+    {{ if eq $redirectProtocol "https" }}
+MDRequireHttps temporary
+    {{ end }}
+{{ end }}
 
 
 {{ with env "CUSTOM_CONFIG" }}
@@ -62,13 +77,20 @@ ProxyPreserveHost On
         {{ end }}
     {{ end }}
 
-    {{/* Create a host for each subdomain */}}
-<VirtualHost *:80>
+    {{ $domain := eq $subdomain "" | ternary $topdomain (printf "%s.%s" $subdomain $topdomain) }}
+    {{ if $https }}
+MDomain {{ $domain }}
+    {{ end }}
 
-    {{ if eq $subdomain "" }}
-    ServerName {{ $topdomain }}
-    {{ else }}
-    ServerName {{ $subdomain }}.{{ $topdomain }}
+    {{/* Create a host for each subdomain (and each protocol) */}}
+    {{ range $port := $https | ternary (list "80" "443") (list "80") }}
+<VirtualHost *:{{ $port }}>
+
+    ServerName {{ $domain }}
+
+    {{ if eq $port "443" }}
+    SSLEngine on
+    RequestHeader set X-Forwarded-Proto https
     {{ end }}
 
     {{ with index ($containers | first).Labels "webproxy.serveradmin" }}
@@ -151,4 +173,5 @@ ProxyPreserveHost On
 
 </VirtualHost>
 
+    {{ end }}
 {{ end }}

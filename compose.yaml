@@ -10,15 +10,21 @@ services:
       - REDIRECT_TO_SECURE=${REDIRECT_TO_SECURE:-}
       - IGNORE_PATHS=${IGNORE_PATHS:-}
       - CUSTOM_CONFIG=${CUSTOM_CONFIG:-}
+      - ACME_EMAIL=${ACME_EMAIL:-}
+      - ACME_CA=${ACME_CA:-}
     restart: always
   http-daemon:
     build: ./http-daemon
     volumes:
       - httpd-config:/usr/local/apache2/web-proxy:ro
       - ${HTDOCS_DIRECTORY:-./html}:/usr/local/apache2/htdocs:ro
+      - httpd-md:/usr/local/apache2/md
     ports:
       - ${HTTP_PORT:-80}:80
+      - ${HTTPS_PORT:-443}:443
     restart: always
 volumes:
   httpd-config:
+    driver: local
+  httpd-md:
     driver: local
